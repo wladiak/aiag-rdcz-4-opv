@@ -1,0 +1,9 @@
+[project]
+name = "simple-agent"
+version = "0.1.0"
+description = "Simple AI Agent using Google's Gemini API."
+requires-python = ">=3.12"
+dependencies = [
+    "google-genai>=1.0.0",
+    "python-dotenv>=1.0.0",
+]
