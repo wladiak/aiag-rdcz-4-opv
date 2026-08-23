@@ -12,7 +12,20 @@ explain *why* — including the bugs that shaped the design.
 
 Customers from the Czech Republic placed 7 orders, which is 35% of all orders.
 ```
+```
+> tell me about invasion of Czechoslovakia 1968
 
+The Warsaw Pact invasion of Czechoslovakia occurred on 20–21 August 1968, involving the 
+Soviet Union, Poland, Bulgaria, and Hungary. The invasion aimed to halt Alexander Dubček's 
+Prague Spring liberalization reforms and reinforce the authoritarian faction of the Communist
+Party of Czechoslovakia. About 250,000 Warsaw Pact troops (later rising to 500,000), with 
+thousands of tanks and hundreds of aircraft, participated in Operation Danube. Romania and 
+Albania refused to participate, and East German troops were mostly held back due to concerns 
+about public perception. The invasion resulted in 137 Czechoslovak deaths and 500 serious 
+injuries. The event caused widespread and divided reactions, including condemnation from some
+communist and Western countries, and led to significant shifts in international relations and
+communist party dynamics.
+```
 ---
 
 ## Quick start
