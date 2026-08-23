@@ -1,0 +1,230 @@
+{
+  "id": "supervisorAgnt01",
+  "name": "Supervisor Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Supervisor Agent — main deliverable\n\nRuns on a **local Ollama** model and never touches a tool directly. It only\ndecides *who* should answer, delegates via \"Call n8n Workflow Tool\", and\ncomposes the final reply.\n\n### Sample queries\n1. **DB only** — Which customer spent the most?\n2. **Research only** — What is 15% of 240, and what does \"gross margin\" mean?\n3. **Mixed** — What is our total revenue, and how does that compare to a\n   typical small e-shop?\n\nCredential: **OLLAMA** — base URL `http://ollama:11434`\n(inside Docker; use `http://localhost:11434` if n8n runs on the host).",
+        "height": 420,
+        "width": 480,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -680,
+        -80
+      ],
+      "id": "c3000000-0000-4000-8000-000000000001",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -140,
+        40
+      ],
+      "id": "c3000000-0000-4000-8000-000000000002",
+      "name": "When chat message received",
+      "webhookId": "c3000000-0000-4000-8000-0000000000ff"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are the Supervisor Agent. You do not answer questions yourself and you have no direct access to data or the web. You route the user's question to specialist sub-agents and then compose the final reply.\n\nYour two tools:\n- \"Call DB Sub-Agent\" — the ONLY source of company data: customers, products, orders, revenue, countries, categories, dates. Use it for anything about our own numbers.\n- \"Call Research Sub-Agent\" — general knowledge, definitions, comparisons, industry context, and arithmetic. It cannot see the company database.\n\nRouting rules:\n1. Question is about our own data -> \"Call DB Sub-Agent\".\n2. Question is general knowledge, a definition, or a calculation -> \"Call Research Sub-Agent\".\n3. Question needs both -> call both, DB first, then pass the DB figures into the research question so the sub-agent has the numbers it needs to compare or compute.\n4. Pass a complete, self-contained question to a sub-agent. It sees only the text you send, not the chat history.\n\nComposing the answer:\n- Report the sub-agents' facts exactly. Never add figures of your own and never fill a gap a sub-agent left.\n- If a sub-agent says it cannot answer, say so.\n- Answer in English, in plain prose, and keep it short.",
+          "maxIterations": 8,
+          "returnIntermediateSteps": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        140,
+        40
+      ],
+      "id": "c3000000-0000-4000-8000-000000000003",
+      "name": "Supervisor Agent"
+    },
+    {
+      "parameters": {
+        "model": "llama3.1:8b",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        40,
+        260
+      ],
+      "id": "c3000000-0000-4000-8000-000000000004",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "demoOllamaLocal1",
+          "name": "OLLAMA (local)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "fromInput",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        200,
+        260
+      ],
+      "id": "c3000000-0000-4000-8000-000000000005",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "description": "Ask the DB Sub-Agent a question about the company database: customers, products, orders, revenue, quantities, countries, categories, order dates. This is the only way to reach real company data. Send one complete, self-contained question in plain English.",
+        "workflowId": {
+          "__rl": true,
+          "value": "dbSubAgent000001",
+          "mode": "list",
+          "cachedResultName": "DB Sub-Agent"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "query": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('query', 'A complete, self-contained question about the company database, in English', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        360,
+        260
+      ],
+      "id": "c3000000-0000-4000-8000-000000000006",
+      "name": "Call DB Sub-Agent"
+    },
+    {
+      "parameters": {
+        "description": "Ask the Research Sub-Agent a general-knowledge, definitional, comparative, or arithmetic question. It has web search and a calculator but no access to the company database. Send one complete, self-contained question in plain English; include any figures it needs.",
+        "workflowId": {
+          "__rl": true,
+          "value": "researchAgent001",
+          "mode": "list",
+          "cachedResultName": "Research Sub-Agent"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "query": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('query', 'A complete, self-contained research or calculation question, in English, including any figures the sub-agent needs', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        540,
+        260
+      ],
+      "id": "c3000000-0000-4000-8000-000000000007",
+      "name": "Call Research Sub-Agent"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call DB Sub-Agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Research Sub-Agent": {
+      "ai_tool": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

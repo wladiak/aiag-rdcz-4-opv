@@ -1,0 +1,153 @@
+# Full local stack for the no-code AI agent project.
+# Target: Docker Desktop on Windows (WSL2 backend).
+#
+#   docker compose up -d
+#
+# Then open n8n at http://localhost:5678 and import the workflows from n8n/.
+#
+# Everything runs locally. Every published port is bound to 127.0.0.1, so the
+# stack is reachable from this machine only — nothing is exposed to the LAN or
+# the internet. The only outbound traffic is to the Anthropic, Google Gemini,
+# and Tavily APIs, from the sub-agents that call them.
+# The services share the `agent-net` network, so inside n8n you address the
+# other services by SERVICE NAME, not localhost:
+#   Postgres credential host : postgres   (port 5432)
+#   Ollama base URL          : http://ollama:11434
+# Ollama also has a browser UI (Open WebUI) at http://localhost:3000.
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: demo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: demo
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+    ports:
+      # Loopback only — reachable from this machine (psql / DBeaver / pgAdmin).
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # Init scripts run once, on first start of an empty data volume,
+      # in alphabetical order — schema first, then the read-only role.
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./db/readonly-user.sql:/docker-entrypoint-initdb.d/02-readonly-user.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d demo"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - agent-net
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: demo-ollama
+    restart: unless-stopped
+    ports:
+      # Loopback only — n8n reaches Ollama over the compose network anyway.
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - agent-net
+    # NVIDIA GPU on Docker Desktop / WSL2: install the GPU driver on Windows,
+    # then uncomment. CPU-only works fine for llama3.1:8b, just slower.
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  # One-shot: pulls the Supervisor's model, then exits. Re-running
+  # `docker compose up -d` is cheap — the pull is a no-op once cached.
+  ollama-pull:
+    image: ollama/ollama:latest
+    container_name: demo-ollama-pull
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama pull llama3.1:8b"]
+    restart: "no"
+    networks:
+      - agent-net
+
+  # Web interface for Ollama (CLAUDE.md §10). Browse and chat with the local
+  # models, pull new ones, and sanity-check that the Supervisor's model behaves
+  # before wiring it into n8n. Open http://localhost:3000.
+  # WEBUI_AUTH=false skips the sign-up screen — safe here because the port is
+  # bound to 127.0.0.1 and never leaves this machine.
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: demo-open-webui
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:8080"
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      WEBUI_AUTH: "false"
+      ENABLE_OPENAI_API: "false"
+    volumes:
+      - open-webui-data:/app/backend/data
+    depends_on:
+      ollama:
+        condition: service_healthy
+    networks:
+      - agent-net
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: demo-n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: 5678
+      # Plain HTTP is fine: the port is bound to loopback only.
+      N8N_PROTOCOL: http
+      N8N_SECURE_COOKIE: "false"
+      WEBHOOK_URL: http://localhost:5678/
+      N8N_RUNNERS_ENABLED: "true"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      GENERIC_TIMEZONE: Europe/Prague
+      TZ: Europe/Prague
+    volumes:
+      # Named volume, not a bind mount — avoids Windows file-permission
+      # problems with n8n's encryption key and SQLite database.
+      - n8n-data:/home/node/.n8n
+      # Workflow JSONs, for CLI import (see README).
+      - ./n8n:/workflows:ro
+      # Non-secret local credentials (Postgres + Ollama), for CLI import.
+      - ./credentials:/credentials:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    networks:
+      - agent-net
+
+networks:
+  agent-net:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  ollama-data:
+  n8n-data:
+  open-webui-data:

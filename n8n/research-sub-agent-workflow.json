@@ -1,0 +1,176 @@
+{
+  "id": "researchAgent001",
+  "name": "Research Sub-Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Research Sub-Agent\n\nCalled by the **Supervisor Agent** as a sub-workflow tool.\nHandles everything that is *not* in the demo database.\n\n- **LLM:** Google Gemini (`gemini-3.6-flash`).\n  Note: `gemini-2.5-flash` returns 404 for keys issued to new users.\n- **Tools:** Calculator (arithmetic) + Web Search (Tavily).\n\nCredentials:\n- **GOOGLE_GEMINI_API_KEY** on the Gemini node.\n- **TAVILY_API_KEY** on the Web Search Tool, as a *Header Auth* credential:\n  name `Authorization`, value `Bearer <your Tavily key>`.",
+        "height": 360,
+        "width": 460,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -620,
+        -60
+      ],
+      "id": "b2000000-0000-4000-8000-000000000001",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -100,
+        40
+      ],
+      "id": "b2000000-0000-4000-8000-000000000002",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.query }}",
+        "options": {
+          "systemMessage": "You are the Research Sub-Agent. You answer general-knowledge, definitional, comparative, and computational questions. You have NO access to the company database — if a question needs internal customer, product, or order data, say that it is outside your scope.\n\nTools:\n- \"Calculator Tool\" — use it for every arithmetic step. Do not do mental maths; a wrong number is worse than a slow answer.\n- \"Web Search Tool\" — use it for facts you are not certain of, or anything that may have changed recently. Cite the source titles you relied on.\n\nAnswer in English, concisely and factually. If a search returns nothing useful, say so rather than inventing a source.",
+          "maxIterations": 8,
+          "returnIntermediateSteps": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        180,
+        40
+      ],
+      "id": "b2000000-0000-4000-8000-000000000003",
+      "name": "Research Sub-Agent"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.6-flash",
+        "options": {
+          "temperature": 0.2,
+          "maxOutputTokens": 2048
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        100,
+        260
+      ],
+      "id": "b2000000-0000-4000-8000-000000000004",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "demoGeminiApiKey",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.toolCalculator",
+      "typeVersion": 1,
+      "position": [
+        280,
+        260
+      ],
+      "id": "b2000000-0000-4000-8000-000000000005",
+      "name": "Calculator Tool"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Search the public web for current or general-knowledge facts. Returns the top results with title, url and a content snippet.",
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $fromAI('searchTerm', 'The web search query, in plain language', 'string'), search_depth: 'basic', max_results: 5 }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        260
+      ],
+      "id": "b2000000-0000-4000-8000-000000000006",
+      "name": "Web Search Tool",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "demoTavilyHeader",
+          "name": "Tavily account (header auth)"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Research Sub-Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Research Sub-Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculator Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "Research Sub-Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Web Search Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "Research Sub-Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}
