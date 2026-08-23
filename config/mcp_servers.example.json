@@ -1,0 +1,99 @@
+{
+  "_comment": [
+    "Copy to mcp_servers.json. Every tool the agent can use is reached through",
+    "one of these servers (CLAUDE.md \u00a76) - the agent core never calls a tool",
+    "API directly.",
+    "",
+    "TOPOLOGY: our own server (mcp_server/) hosts the tools that need local",
+    "code or local credentials - calculator, the demo database, Wikipedia,",
+    "Wolfram Alpha, Gmail. Vendors that publish a real MCP endpoint are",
+    "consumed as remote servers, which is what Tavily is doing below. That mix",
+    "is the realistic production shape and it exercises the multi-server path",
+    "in agent/mcp_client/.",
+    "",
+    "${VAR} anywhere in 'url', 'headers' or 'env' is substituted from the",
+    "environment at connect time, so secrets stay in .env.",
+    "",
+    "'tool_roles' is how \u00a73's 'do not give every agent every tool' is enforced:",
+    "it maps a tool name to the specialist roles allowed to call it. Tools not",
+    "listed fall back to 'default_roles'. /tools prints this mapping."
+  ],
+  "servers": [
+    {
+      "name": "local_tools",
+      "enabled": true,
+      "transport": "stdio",
+      "command": [
+        "python",
+        "-m",
+        "mcp_server.stdio_entry"
+      ],
+      "description": "This repo's own MCP server (\u00a75), run as a subprocess.",
+      "default_roles": [
+        "research",
+        "db"
+      ],
+      "tool_roles": {
+        "calculator": [
+          "db"
+        ],
+        "database_query": [
+          "db"
+        ],
+        "database_schema": [
+          "db"
+        ],
+        "wolfram_alpha": [
+          "db"
+        ],
+        "wikipedia_search": [
+          "research"
+        ],
+        "wikipedia_page": [
+          "research"
+        ],
+        "gmail_search": [
+          "research"
+        ],
+        "gmail_read": [
+          "research"
+        ],
+        "gmail_draft": [
+          "research"
+        ]
+      }
+    },
+    {
+      "name": "local_tools_http",
+      "enabled": false,
+      "transport": "http",
+      "url": "http://localhost:8765/mcp",
+      "description": "The SAME registry over streaming HTTP (\u00a75). Enable this and disable 'local_tools' to talk to a long-running server instead of a subprocess - start it with: uv run python -m mcp_server.http_entry",
+      "default_roles": [
+        "research",
+        "db"
+      ]
+    },
+    {
+      "name": "tavily",
+      "enabled": false,
+      "transport": "http",
+      "url": "https://mcp.tavily.com/mcp/?tavilyApiKey=${TAVILY_API_KEY}",
+      "description": "Tavily's hosted MCP server - web search (\u00a76). Set TAVILY_API_KEY in .env and flip enabled to true. It exposes five tools; only search and extract are scoped to the research agent. crawl/map/research are left with NO roles, which is how you keep a tool off the menu without editing the server - they are slow, expensive and would tempt the model away from a plain search.",
+      "default_roles": [
+        "research"
+      ],
+      "tool_roles": {
+        "tavily_search": [
+          "research"
+        ],
+        "tavily_extract": [
+          "research"
+        ],
+        "tavily_crawl": [],
+        "tavily_map": [],
+        "tavily_research": []
+      }
+    }
+  ]
+}

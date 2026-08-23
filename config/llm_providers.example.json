@@ -1,0 +1,73 @@
+{
+  "_comment": [
+    "Copy to llm_providers.json, or just run the CLI - the first-run wizard",
+    "(CLAUDE.md \u00a78.1) writes this file for you. Keys are NEVER stored here:",
+    "'api_key_env' names an environment variable, and the value lives in .env.",
+    "",
+    "'type' selects the implementation in agent/llm/provider_registry.py and",
+    "defaults to the entry's key. Give it explicitly when you want two entries",
+    "of the same type - e.g. an 'openrouter' entry with type 'openai'.",
+    "",
+    "'pricing' is optional, USD per million tokens, and only affects the cost",
+    "column in /usage. Omit it and /usage reports tokens only."
+  ],
+  "providers": {
+    "openai": {
+      "enabled": true,
+      "type": "openai",
+      "api_key_env": "OPENAI_API_KEY",
+      "default_model": "gpt-4.1",
+      "pricing": {
+        "input_per_1m": 2.0,
+        "output_per_1m": 8.0
+      }
+    },
+    "gemini": {
+      "enabled": true,
+      "type": "gemini",
+      "api_key_env": "GEMINI_API_KEY",
+      "default_model": "gemini-2.5-flash",
+      "pricing": {
+        "input_per_1m": 0.3,
+        "output_per_1m": 2.5
+      }
+    },
+    "ollama": {
+      "enabled": true,
+      "type": "ollama",
+      "base_url": "http://localhost:11434",
+      "default_model": "llama3.1:8b",
+      "options": {
+        "_comment": "Passed straight to ChatOllama. num_ctx matters: Ollama defaults to a small window regardless of what the model supports, and a plan-execute run with tool results attached overruns it easily.",
+        "num_ctx": 16384
+      }
+    },
+    "huggingface": {
+      "enabled": false,
+      "type": "huggingface",
+      "api_key_env": "HF_TOKEN",
+      "default_model": "Qwen/Qwen2.5-7B-Instruct",
+      "quantization": "none",
+      "device_map": "auto",
+      "max_new_tokens": 512,
+      "_vram_note": "See agent/llm/huggingface_local.py for the size-vs-VRAM table. 'none' means bf16 (~2GB per billion params); use '4bit' for anything above ~13B on a 24GB card. This provider cannot call MCP tools - assign it to supervisor or presenter only. NOTE ON GATED REPOS: meta-llama/* requires accepting a licence on the Hub AND an HF_TOKEN, and fails with a 401 without one. Qwen/Qwen2.5-7B-Instruct is ungated, tool-capable and the same size, which makes it the friendlier default."
+    }
+  },
+  "roles": {
+    "_comment": "Which provider each agent node uses (\u00a73, \u00a77). Different specialists can reasonably use different providers - a cheap fast model to route, a strong one to write. 'model' is optional and overrides the provider's default_model.",
+    "supervisor": {
+      "provider": "openai"
+    },
+    "research": {
+      "provider": "openai",
+      "model": "gpt-4.1-mini"
+    },
+    "db": {
+      "provider": "openai",
+      "model": "gpt-4.1-mini"
+    },
+    "presenter": {
+      "provider": "openai"
+    }
+  }
+}

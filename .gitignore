@@ -1,0 +1,61 @@
+# ---------------------------------------------------------------------------
+# Secrets. Nothing in here may ever be committed.
+#
+# >> The rule from CLAUDE.md §8 is "no credentials in code, ever". That is only
+# >> half a defence - the other half is making it physically hard to commit one
+# >> by accident, which is what this block is for. Note that we ignore the
+# >> WHOLE credentials/ directory rather than specific filenames: a file called
+# >> "api-credentials.example - Copy.json" turned out to contain live keys, and
+# >> a filename-based rule would have happily committed it.
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+credentials/
+secrets/
+
+# Real config files may end up holding literal secrets even though the
+# *.example.json ones use the api_key_env indirection. Ignore the real ones and
+# track only the examples.
+config/llm_providers.json
+config/mcp_servers.json
+
+# Google OAuth artefacts (gmail tool, §8)
+client_secret*.json
+token.json
+*_token.json
+
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# ---------------------------------------------------------------------------
+# Runtime state produced by the agent itself
+# ---------------------------------------------------------------------------
+# Long-term memory + checkpointer databases (agent/memory, §4)
+data/
+*.sqlite
+*.sqlite3
+*.db
+
+# Hugging Face model weights - these are gigabytes, never in git (§7.1)
+models/
+weights/
+.cache/
+
+logs/
+
+# ---------------------------------------------------------------------------
+# Editor / OS
+# ---------------------------------------------------------------------------
+.DS_Store
+.idea/
+*.swp
